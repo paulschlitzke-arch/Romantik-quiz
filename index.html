@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0}</style>
+</head>
+<body>
+<title>Romantik-Quiz</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Nunito+Sans:wght@400;700;800&display=swap">
+<style>
+/* Layout: eine Spalte wie ein Konzertprogramm: Themenwahl, dann Lernen oder Quiz */
+:root{--bg:#eef1f8;--card:#fff;--fg:#17213a;--mut:#56607a;--line:#cbd2e4;--acc:#3346a8;--on:#fff;--gold:#a8740f;--good:#14714a;--goodbg:#dcf3e8;--bad:#a82a3c;--badbg:#fbe3e6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10152a;--card:#1a2140;--fg:#eef0fa;--mut:#a9b1cf;--line:#353e66;--acc:#9aaaff;--on:#10152a;--gold:#e6b450;--good:#6fdcab;--goodbg:#143a2e;--bad:#ff96a3;--badbg:#44202b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10152a;--card:#1a2140;--fg:#eef0fa;--mut:#a9b1cf;--line:#353e66;--acc:#9aaaff;--on:#10152a;--gold:#e6b450;--good:#6fdcab;--goodbg:#143a2e;--bad:#ff96a3;--badbg:#44202b;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:17px/1.55 "Nunito Sans",system-ui,sans-serif;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:720px;margin:0 auto;padding-block:28px 48px;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:2.5rem;font-weight:900}h2{font-size:1.5rem}h3{font-size:1.15rem}p{margin:0}
+.mut{color:var(--mut)}
+button,.link{font:inherit;font-weight:800;min-height:46px;padding:9px 18px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--on)}
+button[aria-pressed="true"]{border-color:var(--acc);color:var(--acc)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.pic{align-self:center;width:100%;max-width:260px;height:auto;color:var(--acc)}
+.ans{display:flex;flex-direction:column;gap:8px}
+.ans button{justify-content:flex-start;text-align:left}
+.ans button:disabled{cursor:default;color:var(--fg)}
+.ans .ok{background:var(--goodbg);border-color:var(--good)}
+.ans .no{background:var(--badbg);border-color:var(--bad)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
+.score{font-variant-numeric:tabular-nums;font-weight:800}
+</style>
+<main>
+<header><h1>Romantik-Quiz</h1><p class="mut">Musik von ungefähr 1820 bis 1900: erst lernen, dann spielen.</p></header>
+<div class="row" id="topics" aria-label="Thema wählen"></div>
+<div class="row" id="modes"></div>
+<div id="view" style="display:flex;flex-direction:column;gap:16px" aria-live="polite"></div>
+</main>
+<script>
+const S=(b)=>`<svg class="pic" viewBox="0 0 200 140" role="img" aria-label="Zeichnung" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
+const beats=(n,strong)=>S([...Array(n)].map((_,i)=>{const x=100+(i-(n-1)/2)*55,s=strong.includes(i);return `<circle cx="${x}" cy="65" r="${s?22:12}" ${s?'fill="currentColor"':''}/><text x="${x}" y="120" text-anchor="middle" font-size="20" fill="currentColor" stroke="none">${i+1}</text>`}).join(''));
+const PIC={
+harfe:S('<path d="M60 128V18c40-8 40 34 90 14L75 128z"/><path d="M75 30v90M90 34v72M105 36v52M120 37v33M135 35v15" stroke-width="2"/>'),
+sax:S('<path d="M75 12h20l5 85c2 24 36 26 38 0l-2-30 28-6-4 42c-8 46-70 44-74-2L82 20"/><circle cx="94" cy="45" r="5"/><circle cx="96" cy="65" r="5"/><circle cx="98" cy="85" r="5"/>'),
+tuba:S('<path d="M55 15h90l-30 45v55c0 20-40 20-40 0V55z"/><path d="M75 75H55v40c0 22 30 22 40 12M98 70v35M110 70v35"/>'),
+eh:S('<path d="M70 8c25 0 25 14 30 22v78c-18 8-18 26 0 28 18-2 18-20 0-28"/><circle cx="100" cy="48" r="4"/><circle cx="100" cy="66" r="4"/><circle cx="100" cy="84" r="4"/>'),
+sonne:S('<path d="M10 110h180M55 110a45 45 0 0190 0M100 45V20M55 65L38 48M145 65l17-17M35 105H12M165 105h23"/>'),
+fluss:S('<path d="M15 25c60 0 20 45 80 45s40 45 90 45M15 55c35 0 25 45 80 45s45 35 75 35"/><path d="M140 40l20-25 20 25z"/>'),
+bilder:S('<path d="M15 30h50v70H15zM80 20h55v90H80zM150 40h40v50h-40z"/><path d="M22 90l15-25 20 25M90 95l18-35 18 35" stroke-width="3"/>'),
+narr:S('<path d="M50 105C45 60 20 60 25 40c35 0 45 20 55 30 5-25 10-45 20-55 10 10 15 30 20 55 10-10 20-30 55-30 5 20-20 20-25 65z"/><circle cx="25" cy="38" r="7"/><circle cx="100" cy="13" r="7"/><circle cx="175" cy="38" r="7"/><path d="M50 122h100"/>'),
+klavier:S('<path d="M20 35h160v80H20zM43 35v80M66 35v80M89 35v80M112 35v80M135 35v80M158 35v80"/><path d="M43 35v45M66 35v45M112 35v45M135 35v45M158 35v45" stroke-width="12"/>'),
+noten:S('<path d="M70 105V30l80-15v72M70 48l80-15"/><ellipse cx="55" cy="108" rx="17" ry="12" fill="currentColor"/><ellipse cx="135" cy="90" rx="17" ry="12" fill="currentColor"/>'),
+vorhang:S('<path d="M10 12h180M20 12c0 60 15 80 40 90-25 5-35 20-40 30M180 12c0 60-15 80-40 90 25 5 35 20 40 30M40 12c0 40 5 60 15 70M160 12c0 40-5 60-15 70M20 132h160"/>'),
+walzer:beats(3,[0]),polka:beats(2,[0]),polo:beats(3,[0]),maz:beats(3,[1])};
+
+const T={
+inst:{n:"Instrumente",facts:[
+["harfe","Harfe","47 Saiten und 7 Pedale. Mit den Pedalen kann man die Töne höher oder tiefer stellen. In der Romantik sorgt sie für glitzernde, verträumte Klänge."],
+["eh","Englischhorn","Weder englisch noch ein Horn: Es ist eine tiefere Oboe mit birnenförmigem Schallbecher. Sein Klang ist warm und etwas traurig."],
+["noten","Bassklarinette und Kontrafagott","Die Bassklarinette klingt eine Oktave tiefer als die B-Klarinette. Das Kontrafagott klingt eine Oktave tiefer als das Fagott, sein Rohr ist fast 6 Meter lang."],
+["tuba","Tuba und Bassposaune","Die Tuba wurde 1835 in Berlin patentiert und ist das tiefste Blechblasinstrument im Orchester. Die Bassposaune hat ein weiteres Rohr und Ventile für tiefe Töne."],
+["sax","Saxofon","Adolphe Sax erfand es um 1840 (Patent 1846). Es ist aus Metall, zählt aber wegen des Rohrblatts zu den Holzblasinstrumenten."],
+["vorhang","Erneuerungen im Orchester","Das Orchester wird viel größer (oft 80 bis über 100 Personen), bekommt neue Instrumente, mehr Schlagwerk und Ventile bei Blechbläsern. So entstehen mehr Klangfarben und größere Lautstärke-Unterschiede."]],
+audio:[["Harfe (Glissando)","C3 D3 E3 G3 A3 C4 D4 E4 G4 A4 C5 D5 E5 G5 A5 C6:4",.09,"triangle","Harfe Solo"],["Tiefe Lage wie bei der Tuba","F2:2 A2:2 C3:2 F2:4",.3,"sawtooth","Tuba Solo"],["Englischhorn-Lage","E4:2 G4 A4:3 G4 E4:4",.3,"square","Dvorak Aus der neuen Welt Largo Englischhorn"]],
+q:[
+["Welches Instrument ist hier gezeichnet?",["Harfe","Tuba","Saxofon","Kontrafagott"],"Die vielen Saiten im dreieckigen Rahmen zeigen: eine Harfe.","harfe"],
+["Wie viele Pedale hat die Konzertharfe?",["7","3","2","12"],"Sieben Pedale, eines für jeden Stammton (C, D, E, F, G, A, H)."],
+["Das Englischhorn ist eigentlich eine …",["tiefere Oboe","Trompete aus England","kleine Tuba","Querflöte"],"Es gehört zur Oboenfamilie und ist ein Holzblasinstrument.","eh"],
+["Wer erfand das Saxofon?",["Adolphe Sax","Robert Schumann","Johann Strauss","Hector Berlioz"],"Der Belgier Adolphe Sax gab dem Instrument seinen Namen.","sax"],
+["Zu welcher Gruppe gehört das Saxofon?",["Holzblasinstrumente","Blechblasinstrumente","Streichinstrumente","Schlaginstrumente"],"Der Ton entsteht durch ein Rohrblatt, deshalb Holzblasinstrument trotz Metall."],
+["Welches Instrument siehst du?",["Tuba","Harfe","Englischhorn","Geige"],"Großer Schalltrichter nach oben und Ventile: die Tuba.","tuba"],
+["Wie klingt das Kontrafagott im Vergleich zum Fagott?",["eine Oktave tiefer","eine Oktave höher","genau gleich","nur lauter"],"„Kontra“ bedeutet hier: noch eine Oktave tiefer."],
+["Was ist typisch für das romantische Orchester?",["Es wird größer und klangfarbenreicher","Es wird viel kleiner","Es besteht nur aus Streichern","Es spielt ohne Dirigent"],"Neue und tiefere Instrumente erweitern den Klang."]]},
+tanz:{n:"Tänze",facts:[
+["walzer","Walzer","3/4-Takt, Betonung auf der 1. Drehtanz aus Österreich und Süddeutschland. Berühmt: „An der schönen blauen Donau“ von Johann Strauss (Sohn), 1867."],
+["polka","Polka","2/4-Takt, schnell und fröhlich. Sie stammt aus Böhmen (heute Tschechien)."],
+["polo","Polonaise","3/4-Takt, feierlicher Schreittanz aus Polen. Typischer Rhythmus: lang, kurz-kurz, dann vier gleiche Achtel. Chopin schrieb viele Polonaisen."],
+["maz","Mazurka","3/4-Takt aus Polen. Die Betonung liegt oft auf der 2. oder 3. Zählzeit, hier als großer Kreis auf der 2."]],
+audio:[["Walzer: Donauwalzer","D4 F#4 A4 A4:2 A5 A5:2 F#5 F#5:2 D4 D4 F#4 A4 A4:2 A5 A5:2 G5 G5:2",.3,"triangle","Donauwalzer"],["Polka-Rhythmus","C3 G4:.5 G4:.5 G2 G4 C3 G4:.5 G4:.5 G2 G4",.3,"square","Tritsch Tratsch Polka"],["Polonaise-Rhythmus","A4 A4:.5 A4:.5 A4 A4 A4 A4 A4 A4:.5 A4:.5 A4 A4 A4 A4",.34,"square","Chopin Polonaise A-Dur op 40"],["Mazurka-Rhythmus (Betonung auf 2)","C4 G4:2 C4 G4:2 C4 G4:2 C4 G4:2",.3,"triangle","Chopin Mazurka op 7 Nr 1"]],
+q:[
+["In welchem Takt steht der Walzer?",["3/4","2/4","4/4","5/4"],"Man zählt 1-2-3 mit Betonung auf der 1.","walzer"],
+["Welcher Tanz steht im 2/4-Takt?",["Polka","Walzer","Mazurka","Polonaise"],"Die Polka hat zwei Schläge pro Takt.","polka"],
+["Aus welchem Gebiet stammt die Polka?",["Böhmen","Spanien","Schottland","Italien"],"Böhmen liegt im heutigen Tschechien."],
+["Welcher Tanz ist ein feierlicher Schreittanz aus Polen?",["Polonaise","Polka","Walzer","Tango"],"Mit der Polonaise wurden oft Bälle eröffnet."],
+["Wo liegt bei der Mazurka oft die Betonung?",["auf der 2. oder 3. Zählzeit","immer nur auf der 1","auf der 4","nirgends"],"Diese verschobene Betonung macht sie unverwechselbar.","maz"],
+["Wer komponierte „An der schönen blauen Donau“?",["Johann Strauss (Sohn)","Richard Strauss","Frédéric Chopin","Edvard Grieg"],"Der „Walzerkönig“. Er ist nicht mit Richard Strauss verwandt."],
+["Hör zu: Welcher Tanz ist das?",["Walzer","Polka","Marsch","Tango"],"Es ist der Anfang des Donauwalzers im 3/4-Takt.",null,"D4 F#4 A4 A4:2 A5 A5:2 F#5 F#5:2"]]},
+prog:{n:"Programmmusik",facts:[
+["noten","Was ist Programmmusik?","Instrumentalmusik, die eine Geschichte, ein Bild oder eine Stimmung „erzählt“. Der Titel oder ein Text verrät, worum es geht."],
+["sonne","Grieg: Morgenstimmung","Aus der Musik zu „Peer Gynt“. Flöte und Oboe wechseln sich ab, die Musik wird heller und lauter wie ein Sonnenaufgang."],
+["fluss","Smetana: Die Moldau","Teil von „Mein Vaterland“. Man folgt dem Fluss von zwei Quellen vorbei an Jagd und Bauernhochzeit bis nach Prag."],
+["bilder","Mussorgsky: Bilder einer Ausstellung","1874 für Klavier, angeregt durch Bilder seines Freundes Viktor Hartmann. Die „Promenade“ zeigt den Besucher beim Gehen. Ravel schrieb 1922 die berühmte Orchesterfassung."],
+["narr","Richard Strauss: Till Eulenspiegel","Till spielt freche Streiche, wird verurteilt und hingerichtet. Am Ende lacht die Musik noch einmal. Höre auf das Horn und die freche Klarinette."]],
+audio:[["Morgenstimmung","B4 G#4 F#4 E4 F#4 G#4 B4 G#4 F#4 E4 F#4:.5 G#4:.5 F#4:.5 G#4:.5 B4 G#4 B4 C#5 G#4 C#5 B4 G#4 F#4 E4:4",.27,"sine","Grieg Morgenstimmung"],["Die Moldau","B3 E4:2 F#4 G4:2 A4 B4:2 B4 B4:3 C5:2 C5 B4:6 A4:2 A4 A4:2 G4 G4:2 G4 F#4:2 F#4 F#4:2 F#4 E4:5",.19,"triangle","Smetana Die Moldau"],["Promenade","G4 F4 A#4 C5:.5 F5:.5 D5 C5:.5 F5:.5 D5 A#4 C5 G4 F4",.45,"square","Mussorgsky Promenade Bilder einer Ausstellung"],["Till Eulenspiegel (nur Original)","",0,"","Richard Strauss Till Eulenspiegel Hornthema"]],
+q:[
+["Was ist Programmmusik?",["Musik, die eine Geschichte oder ein Bild darstellt","Musik für Computer","Musik aus dem Fernsehprogramm","Musik ohne Titel"],"Außermusikalische Inhalte werden mit Instrumenten erzählt."],
+["Hör zu: Wie heißt das Stück?",["Morgenstimmung","Die Moldau","Promenade","Schwanensee"],"Griegs Morgenstimmung mit ihrer wiegenden Melodie.",null,"B4 G#4 F#4 E4 F#4 G#4 B4 G#4 F#4 E4"],
+["Welcher Fluss wird in Smetanas Werk beschrieben?",["Moldau","Donau","Rhein","Saar"],"Die Moldau fließt durch Prag.","fluss"],
+["Hör zu: Welches Stück ist das?",["Die Moldau","Morgenstimmung","Donauwalzer","Promenade"],"Das bekannte Hauptthema der Moldau.",null,"B3 E4:2 F#4 G4:2 A4 B4:2 B4 B4:3 C5:2 C5 B4:6"],
+["Wer komponierte „Bilder einer Ausstellung“?",["Modest Mussorgsky","Edvard Grieg","Richard Strauss","Frédéric Chopin"],"Er erinnerte damit an seinen verstorbenen Freund Hartmann.","bilder"],
+["Aus welchem Land stammte Grieg?",["Norwegen","Russland","Tschechien","Frankreich"],"Edvard Grieg wurde in Bergen geboren.","sonne"],
+["Wer ist der freche Held bei Richard Strauss?",["Till Eulenspiegel","Peer Gynt","Erlkönig","Freischütz"],"Ein Schelm, der alle zum Narren hält.","narr"]]},
+komp:{n:"Komponisten",facts:[
+["klavier","Robert Schumann (1810–1856)","Geboren in Zwickau, verheiratet mit der Pianistin Clara Schumann. Eine Handverletzung beendete seinen Traum als Pianist. Bekannt: „Träumerei“."],
+["klavier","Frédéric Chopin (1810–1849)","Aus Polen, lebte später in Paris. Schrieb fast nur für Klavier: Nocturnes, Mazurken, Polonaisen."],
+["noten","Hector Berlioz (1803–1869)","Franzose. In der „Symphonie fantastique“ (1830) kehrt ein Leitgedanke (idée fixe) für die Geliebte immer wieder. Er schrieb auch ein Lehrbuch über Instrumentation."],
+["noten","Felix Mendelssohn Bartholdy (1809–1847)","Geboren in Hamburg, ein Wunderkind. Musik zum „Sommernachtstraum“ mit dem Hochzeitsmarsch. 1829 führte er Bachs Matthäuspassion wieder auf."]],
+audio:[["Schumann: Träumerei","C4 F4:3 E4 F4 A4 C5 F5:3",.45,"triangle","Schumann Träumerei"],["Chopin: Nocturne Es-Dur","A#4 G5:2 F5:.5 G5:.5 F5:3 D#5:2 A#4",.45,"sine","Chopin Nocturne op 9 Nr 2"],["Mendelssohn: Violinkonzert","B5:2 B5 B5:2 G5 E5:2 E6 B5:4",.27,"sawtooth","Mendelssohn Violinkonzert e-Moll"],["Berlioz (nur Original)","",0,"","Berlioz Symphonie fantastique"]],
+q:[
+["Wer war mit der Pianistin Clara verheiratet?",["Robert Schumann","Frédéric Chopin","Hector Berlioz","Edvard Grieg"],"Clara Schumann war selbst eine berühmte Musikerin und Komponistin."],
+["Für welches Instrument schrieb Chopin vor allem?",["Klavier","Harfe","Tuba","Orgel"],"Fast alle seine Werke sind Klavierwerke.","klavier"],
+["Aus welchem Land stammte Chopin?",["Polen","Deutschland","Norwegen","Österreich"],"Er wurde bei Warschau geboren."],
+["Von wem stammt die „Symphonie fantastique“?",["Hector Berlioz","Felix Mendelssohn","Robert Schumann","Bedřich Smetana"],"Ein Hauptwerk der Programmmusik."],
+["Wer schrieb den bekannten Hochzeitsmarsch zum „Sommernachtstraum“?",["Mendelssohn Bartholdy","Berlioz","Chopin","Mussorgsky"],"Er wird noch heute oft bei Hochzeiten gespielt."],
+["Hör zu: Welches Klavierstück ist das?",["Träumerei","Morgenstimmung","Die Moldau","Erlkönig"],"Schumanns „Träumerei“ aus den „Kinderszenen“.",null,"C4 F4:3 E4 F4 A4 C5 F5:3"],
+["Wer führte 1829 Bachs Matthäuspassion wieder auf?",["Mendelssohn","Schumann","Chopin","Berlioz"],"Damit begann die große Wiederentdeckung Bachs."]]},
+gatt:{n:"Gattungen",facts:[
+["klavier","Kunstlied","Ein vertontes Gedicht für Singstimme und Klavier. Das Klavier malt die Stimmung mit. Beispiel: Schuberts „Erlkönig“ mit galoppierenden Triolen."],
+["vorhang","Oper","Theater, in dem gesungen wird, mit Orchester. Beispiele: Weber „Der Freischütz“, dazu Werke von Verdi und Wagner."],
+["noten","Ballett","Eine Geschichte wird getanzt, ohne gesprochene Worte. Tschaikowsky schrieb „Schwanensee“, „Dornröschen“ und „Der Nussknacker“."]],
+audio:[["Erlkönig: Bassfigur","G3:.4 A3:.4 A#3:.4 C4:.4 D4:.4 D#4:.4 D4 A#3 G3:2",.3,"sawtooth","Schubert Erlkönig"],["Schwanensee-Thema","F#5:3 B4:.5 C#5:.5 D5:.5 E5:.5 F#5:1.5 D5:.5 F#5:1.5 D5:.5 F#5:1.5 B4:.5 D5:.5 B4:.5 G4:.5 D5:.5 B4:3",.4,"sine","Schwanensee Thema"],["Oper (nur Original)","",0,"","Freischütz Jägerchor"]],
+q:[
+["Wer musiziert bei einem Kunstlied meistens?",["Gesang und Klavier","Großes Orchester und Chor","Nur Schlagzeug","Vier Trompeten"],"Kleine Besetzung, sehr persönlicher Ausdruck.","klavier"],
+["Wer vertonte den „Erlkönig“ besonders berühmt?",["Franz Schubert","Richard Strauss","Bedřich Smetana","Adolphe Sax"],"Der Text ist von Goethe, die Musik von Schubert."],
+["Wie wird beim Ballett die Geschichte erzählt?",["durch Tanz","durch gesprochene Dialoge","durch Untertitel","durch Gesang der Tänzer"],"Bewegung, Gestik und Musik erzählen die Handlung.","vorhang"],
+["Wer schrieb „Schwanensee“?",["Tschaikowsky","Chopin","Grieg","Schumann"],"Uraufführung 1877 in Moskau."],
+["Von wem ist die Oper „Der Freischütz“?",["Carl Maria von Weber","Hector Berlioz","Modest Mussorgsky","Johann Strauss"],"Sie gilt als wichtige deutsche romantische Oper (1821)."],
+["Was verbindet Gesang, Schauspiel, Bühnenbild und Orchester?",["die Oper","das Kunstlied","die Mazurka","die Etüde"],"Die Oper ist ein Gesamterlebnis aus Musik und Theater."]]}};
+
+let ctx,nodes=[];
+function stop(){nodes.forEach(o=>{try{o.stop()}catch(e){}});nodes=[]}
+function play(str,u,type){stop();ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();
+let t=ctx.currentTime+.05;const N={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+for(const tok of str.split(' ')){const[n,d='1']=tok.split(':');const midi=12*(+n.slice(-1)+1)+N[n[0]]+(n[1]=='#'?1:0),len=u*+d;
+const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=440*2**((midi-69)/12);
+const v=type=='sine'||type=='triangle'?.25:.09;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.linearRampToValueAtTime(.001,t+len*.95);
+o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+len);nodes.push(o);t+=len}}
+
+let topic='inst',mode='learn',game=null,teams=1;
+const $=id=>document.getElementById(id),view=$('view');
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const html=h=>{const d=el('div',{innerHTML:h});return d.firstElementChild};
+const btn=(t,fn,c='')=>el('button',{type:'button',className:c,onclick:fn},t);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function nav(){
+$('topics').replaceChildren(...Object.entries({...T,all:{n:"Alles gemischt"}}).map(([k,t])=>{const b=btn(t.n,()=>{topic=k;game=null;render()});b.setAttribute('aria-pressed',k==topic);return b}));
+$('modes').replaceChildren(...[['learn','Lernen und hören'],['quiz','Quiz spielen']].map(([k,n])=>btn(n,()=>{mode=k;game=null;render()},k==mode?'main':'')))}
+function learn(){
+for(const k of topic=='all'?Object.keys(T):[topic]){const t=T[k];
+view.append(el('h2',{},t.n));
+for(const[p,h,x]of t.facts)view.append(el('section',{className:'card'},html(PIC[p]),el('h3',{},h),el('p',{},x)));
+const c=el('section',{className:'card'},el('h3',{},'Hörbeispiele'),el('p',{className:'mut'},'Die Töne hier macht der Computer. Den echten Klang hörst du beim Original auf YouTube.'));
+for(const[name,n,u,w,s]of t.audio){const r=el('div',{className:'row'});
+if(n)r.append(btn('▶ '+name,()=>play(n,u,w)));else r.append(el('strong',{},name));
+r.append(el('a',{className:'link',target:'_blank',rel:'noopener',href:'https://www.youtube.com/results?search_query='+encodeURIComponent(s)},'Original suchen'));c.append(r)}
+c.append(el('div',{className:'row'},btn('■ Stopp',stop)));view.append(c)}}
+function start(){const qs=topic=='all'?shuffle(Object.values(T).flatMap(t=>t.q)).slice(0,12):shuffle([...T[topic].q]);
+if(teams==2&&qs.length%2)qs.pop();
+game={qs:qs.map(q=>({q,opts:shuffle([...q[1]])})),i:0,score:[0,0],picked:null};render()}
+function quiz(){
+if(!game){const sel=btn('1 Spieler',()=>{teams=1;render()}),two=btn('2 Teams',()=>{teams=2;render()});sel.setAttribute('aria-pressed',teams==1);two.setAttribute('aria-pressed',teams==2);
+view.append(el('section',{className:'card'},el('h2',{},topic=='all'?'Alles gemischt':T[topic].n),el('p',{},'Wähle die richtige Antwort. Danach kommt eine Erklärung. Bei Hörfragen den Ton an und das iPad nicht auf stumm stellen.'),el('div',{className:'row'},sel,two),el('div',{className:'row'},btn('Quiz starten',start,'main'))));return}
+const g=game,team=g.i%teams;
+const scoreText=teams==2?`Team A: ${g.score[0]}  ·  Team B: ${g.score[1]}`:`Punkte: ${g.score[0]}`;
+if(g.i>=g.qs.length){const n=g.qs.length;
+const msg=teams==2?(g.score[0]==g.score[1]?'Unentschieden!':`Team ${g.score[0]>g.score[1]?'A':'B'} gewinnt!`):g.score[0]/n>=.8?'Bravo, du bist Romantik-Profi!':g.score[0]/n>=.5?'Gut gemacht! Eine Runde Lernen und du knackst den Rest.':'Schau dir die Lernkarten an und probier es nochmal.';
+view.append(el('section',{className:'card'},el('h2',{},msg),el('p',{className:'score'},teams==2?scoreText:`${g.score[0]} von ${n} richtig`),el('div',{className:'row'},btn('Nochmal spielen',start,'main'))));return}
+const {q,opts}=g.qs[g.i],[text,list,why,pic,sound]=q,done=g.picked!==null;
+const bar=el('div',{className:'bar'},el('i'));bar.firstChild.style.width=(g.i/g.qs.length*100)+'%';
+const c=el('section',{className:'card'},el('div',{className:'row score mut'},`Frage ${g.i+1} von ${g.qs.length}  ·  ${scoreText}`),bar);
+if(teams==2)c.append(el('strong',{},`Team ${team?'B':'A'} ist dran`));
+if(pic)c.append(html(PIC[pic]));
+c.append(el('h2',{},text));
+if(sound)c.append(el('div',{className:'row'},btn('▶ Anhören',()=>play(sound,sound.startsWith('B3')?.19:sound.startsWith('C4')?.45:.3,'triangle'),'main'),btn('■ Stopp',stop)));
+c.append(el('div',{className:'ans'},...opts.map(o=>{const right=o==list[0];
+const b=btn((done&&right?'✓ ':done&&o==g.picked?'✗ ':'')+o,()=>{g.picked=o;if(right)g.score[team]++;stop();render(true)},done?(right?'ok':o==g.picked?'no':''):'');b.disabled=done;return b})));
+if(done)c.append(el('p',{},el('strong',{},g.picked==list[0]?'Richtig! ':'Leider falsch. '),why),el('div',{className:'row'},btn(g.i+1<g.qs.length?'Weiter':'Ergebnis ansehen',()=>{g.i++;g.picked=null;stop();render()},'main')));
+view.append(c)}
+function render(){stop();nav();view.replaceChildren();mode=='learn'?learn():quiz()}
+render();
+</script>
+</body>
+</html>
